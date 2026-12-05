@@ -554,11 +554,26 @@ async function requestPremium() {
 const availableSubjects = useMemo(
   () => Array.from(new Set(
     questions
+      .filter(q =>
+        !selectedExamBoard ||
+        q.exam_board?.trim() === selectedExamBoard
+      )
       .map(q => q.subject.trim())
       .filter(Boolean)
   )).sort((a, b) => a.localeCompare(b, 'pt-BR')),
-  [questions]
+  [questions, selectedExamBoard]
 )
+  useEffect(() => {
+  if (
+    selectedSubject &&
+    !availableSubjects.includes(selectedSubject)
+  ) {
+    setSelectedSubject('')
+    setQuestionIndex(0)
+    setSelectedOption('')
+    setAnswerResult(null)
+  }
+}, [availableSubjects, selectedSubject])
 
 const filteredQuestions = useMemo(
   () => questions.filter(q =>
