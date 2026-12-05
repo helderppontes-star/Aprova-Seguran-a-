@@ -78,12 +78,13 @@ export default function App() {
   const [requests, setRequests] = useState<PremiumRequest[]>([])
   const [tab, setTab] = useState<'home' | 'premium' | 'admin' | 'questions' | 'simulado' | 'progress'>('home')
   const [requestSent, setRequestSent] = useState(false)
-
   const [questions, setQuestions] = useState<Question[]>([])
   const [questionIndex, setQuestionIndex] = useState(0)
   const [selectedOption, setSelectedOption] = useState('')
   const [answerResult, setAnswerResult] = useState<AnswerResult | null>(null)
   const [questionsLoading, setQuestionsLoading] = useState(false)
+  const [selectedExamBoard, setSelectedExamBoard] = useState('')
+const [selectedSubject, setSelectedSubject] = useState('')
   const [dailyUsed, setDailyUsed] = useState(0)
   const [progressLoading, setProgressLoading] = useState(false)
   const [progressAttempts, setProgressAttempts] = useState<{
@@ -541,7 +542,33 @@ async function requestPremium() {
     setTab('home')
   }
 
-  const currentQuestion = questions[questionIndex]
+  const availableExamBoards = useMemo(
+  () => Array.from(new Set(
+    questions
+      .map(q => q.exam_board?.trim())
+      .filter((board): board is string => Boolean(board))
+  )).sort((a, b) => a.localeCompare(b, 'pt-BR')),
+  [questions]
+)
+
+const availableSubjects = useMemo(
+  () => Array.from(new Set(
+    questions
+      .map(q => q.subject.trim())
+      .filter(Boolean)
+  )).sort((a, b) => a.localeCompare(b, 'pt-BR')),
+  [questions]
+)
+
+const filteredQuestions = useMemo(
+  () => questions.filter(q =>
+    (!selectedExamBoard || q.exam_board?.trim() === selectedExamBoard) &&
+    (!selectedSubject || q.subject.trim() === selectedSubject)
+  ),
+  [questions, selectedExamBoard, selectedSubject]
+)
+
+const currentQuestion = filteredQuestions[questionIndex]
   const isPremium = Boolean(
     profile?.premium_until &&
     new Date(profile.premium_until).getTime() > Date.now()
@@ -871,7 +898,59 @@ async function requestPremium() {
         <p>Suas questões gratuitas serão renovadas à meia-noite.</p>
       </div>
     )}
+{!questionsLoading && questions.length > 0 && (
+  <div className="panel">
+    <h3>Filtro de Estudos</h3>
+    <p>Escolha a banca e a matéria que deseja estudar.</p>
 
+    <label>Banca examinadora</label>
+    <select
+      value={selectedExamBoard}
+      onChange={(e) => {
+        setSelectedExamBoard(e.target.value)
+        setQuestionIndex(0)
+        setSelectedOption('')
+        setAnswerResult(null)
+      }}
+    >
+      <option value="">Todas as bancas</option>
+      {availableExamBoards.map(board => (
+        <option key={board} value={board}>{board}</option>
+      ))}
+    </select>
+
+    <label>Matéria</label>
+    <select
+      value={selectedSubject}
+      onChange={(e) => {
+        setSelectedSubject(e.target.value)
+        setQuestionIndex(0)
+        setSelectedOption('')
+        setAnswerResult(null)
+      }}
+    >
+      <option value="">Todas as matérias</option>
+      {availableSubjects.map(subject => (
+        <option key={subject} value={subject}>{subject}</option>
+      ))}
+    </select>
+
+    <button
+      className="secondary"
+      onClick={() => {
+        setSelectedExamBoard('')
+        setSelectedSubject('')
+        setQuestionIndex(0)
+        setSelectedOption('')
+        setAnswerResult(null)
+      }}
+    >
+      Limpar filtros
+    </button>
+
+    <p>{filteredQuestions.length} questões encontradas</p>
+  </div>
+)}
     {!questionsLoading && questions.length === 0 && (
       <div className="panel">
         <BookOpen size={34} />
@@ -894,7 +973,7 @@ async function requestPremium() {
         </div>
 
         <p className="question-counter">
-          Questão {questionIndex + 1} de {questions.length}
+          Questão {questionIndex + 1} de {filteredQuestions.length}
         </p>
 
         <h3>{currentQuestion.statement}</h3>
@@ -947,7 +1026,7 @@ async function requestPremium() {
 
         {answerResult && (
           <button className="secondary" onClick={() => {
-            setQuestionIndex((questionIndex + 1) % questions.length)
+            setQuestionIndex((questionIndex + 1) % filteredQuestions.length)
             setSelectedOption('')
             setAnswerResult(null)
           }}>
